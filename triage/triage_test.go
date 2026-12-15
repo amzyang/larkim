@@ -695,6 +695,26 @@ func TestTriager_FiresDueRemindersAndDropsLateOnes(t *testing.T) {
 	require.Empty(t, due)
 }
 
+func TestTriager_ExpiresCandidatesADayAfterTheyWereDrafted(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	cutoff := t0.Add(-candidateTTL).UnixMilli()
+	require.NoError(t, h.st.PutCandidates(t.Context(), "om_old", "oc_peer", []string{"old"}, nil, "text", cutoff))
+	require.NoError(t, h.st.PutCandidates(t.Context(), "om_fresh", "oc_peer", []string{"fresh"}, nil, "text", cutoff+1))
+
+	h.pass(t)
+	cands, err := h.st.ChatCandidates(t.Context(), "", "ou_self")
+	require.NoError(t, err)
+	require.Len(t, cands, 1)
+	require.Equal(t, "fresh", cands[0].Text)
+
+	h.clock.t = h.clock.t.Add(time.Millisecond)
+	h.pass(t)
+	cands, err = h.st.ChatCandidates(t.Context(), "", "ou_self")
+	require.NoError(t, err)
+	require.Empty(t, cands)
+}
+
 func TestTriager_APastReminderIsNotPlanned(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)

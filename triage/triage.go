@@ -44,6 +44,9 @@ const (
 	// left over from a drafter that was missing for a day is no longer a
 	// question anyone is waiting on.
 	draftFresh = time.Hour
+	// candidateTTL is how long a draft stays on offer, answered or not: a
+	// day on, the conversation it was written for has moved past it.
+	candidateTTL = 24 * time.Hour
 	// draftContext is how many messages up to the target the drafter reads.
 	draftContext = 12
 	// judgeContext is how many messages before a gray one the judge reads.
@@ -266,8 +269,8 @@ func sleep(ctx context.Context, d time.Duration, wake <-chan struct{}) bool {
 	return true
 }
 
-// Pass judges what arrived, raises the banners owed and fires the reminders
-// due.
+// Pass judges what arrived, raises the banners owed, fires the reminders due
+// and expires the drafts past candidateTTL.
 func (t *Triager) Pass(ctx context.Context) error {
 	self := t.Self(ctx)
 	rules := t.rules.Load()
@@ -281,7 +284,10 @@ func (t *Triager) Pass(ctx context.Context) error {
 	if err := t.notify(ctx, self, now); err != nil {
 		return err
 	}
-	return t.remind(ctx, now)
+	if err := t.remind(ctx, now); err != nil {
+		return err
+	}
+	return t.Store.ExpireCandidates(ctx, now.Add(-candidateTTL).UnixMilli())
 }
 
 func (t *Triager) judge(ctx context.Context, rules Rules, self string, now time.Time) error {

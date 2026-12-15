@@ -170,6 +170,14 @@ func (s *Store) CandidateSources(ctx context.Context, selfID string) ([]string, 
 	return out, rows.Err()
 }
 
+// ExpireCandidates deletes the rows drafted at or before cutoffMs. A re-draft
+// restamps created_ms, so age runs from the latest draft, not the source
+// message.
+func (s *Store) ExpireCandidates(ctx context.Context, cutoffMs int64) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM draft_candidates WHERE created_ms <= ?`, cutoffMs)
+	return err
+}
+
 // ClearCandidate drops one mid's drafts, which is what the TUI does after a
 // send left a composer it filled with one of them.
 func (s *Store) ClearCandidate(ctx context.Context, mid string) error {

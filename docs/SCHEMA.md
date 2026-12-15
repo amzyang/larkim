@@ -201,13 +201,16 @@ composer, and reactions the TUI puts on the source message. The process holding
 a message's row after a send left a composer it filled, after Feishu took a
 reaction it suggested, or once the reader has dismissed the last draft it
 offered. A row the reader has answered — spoken in the chat after `created_ms`,
-or reacted to `mid` — stays in the table but no longer counts as pending.
+or reacted to `mid` — no longer counts as pending.
+
+The lock holder deletes a row, pending or answered, once its `created_ms` is
+24 hours old. A re-draft replaces the row for that source message and restarts
+the 24 hours.
+
 Recall deletes the source's row in the same transaction that records the
 message's `deleted` flag. Recalled messages are not drafted for; a draft
 already in flight cannot store candidates once its source is recalled.
-One row per source message, so a re-draft overwrites. Unlike `drafts` this
-table is inside the `data_rev` triggers — the writer is not the displayer —
-and it is the only table here with a DELETE trigger.
+Inserts and deletes advance `data_rev` so every TUI can refresh its candidates.
 
 | column | meaning |
 |---|---|
